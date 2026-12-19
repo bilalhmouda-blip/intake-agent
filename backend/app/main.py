@@ -217,6 +217,41 @@ def stats(db: Session = Depends(get_db)):
             "last_7_days": week}
 
 
+@app.get("/api/overview")
+def overview(db: Session = Depends(get_db)):
+    """Everything the overview page needs in one call."""
+    start = today_start_utc()
+
+    pending = db.scalars(select(Intake).where(Intake.status == "pending")
+                         .order_by(Intake.created_at.desc()).limit(6)).all()
+    queue = []
+    for i in pending:
+        p = i.plan or {}
+        queue.append({
+            **_summary(i),
+            "summary": p.get("summary", ""),
+            "critical_access": sum(1 for a in p.get("access_checklist", []) if a.get("priority") == "critical"),
+            "access_items": len(p.get("access_checklist", [])),
+            "high_risks": sum(1 for r in p.get("risks", []) if r.get("severity") == "high"),
+            "setup_days": p.get("estimated_setup_days"),
+            "budget": (p.get("client") or {}).get("monthly_ad_budget"),
+        })
+
+    days = []
+    for d in range(6, -1, -1):
+        day = start - timedelta(days=d)
+        nxt = day + timedelta(days=1)
+        cnt, cost = db.execute(select(func.count(), func.coalesce(func.sum(Intake.cost_usd), 0.0))
+                               .where(Intake.created_at >= day, Intake.created_at < nxt,
+                                      Intake.status != "processing")).one()
+        days.append({"date": day.date().isoformat(), "count": cnt, "cost_usd": round(float(cost), 6)})
+
+    trades = db.execute(select(Intake.trade, func.count()).where(Intake.trade.is_not(None))
+                        .group_by(Intake.trade).order_by(func.count().desc()).limit(5)).all()
+
+    return {"queue": queue, "days": days, "trades": [{"trade": t, "count": c} for t, c in trades]}
+
+
 @app.get("/api/activity")
 def activity(db: Session = Depends(get_db), limit: int = 50):
     rows = db.scalars(select(Event).order_by(Event.created_at.desc()).limit(min(limit, 200))).all()

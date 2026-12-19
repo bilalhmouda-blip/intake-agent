@@ -49,6 +49,17 @@ export interface ActivityEvent {
   meta: Record<string, unknown> | null;
 }
 
+export interface QueueItem extends IntakeSummary {
+  summary: string; critical_access: number; access_items: number; high_risks: number;
+  setup_days: number | null; budget: string | null;
+}
+
+export interface Overview {
+  queue: QueueItem[];
+  days: { date: string; count: number; cost_usd: number }[];
+  trades: { trade: string; count: number }[];
+}
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
@@ -75,6 +86,7 @@ export const api = {
   intakes: () => req<IntakeSummary[]>("/api/intakes"),
   intake: (id: string) => req<IntakeDetail>(`/api/intakes/${id}`),
   activity: () => req<ActivityEvent[]>("/api/activity"),
+  overview: () => req<Overview>("/api/overview"),
   create: (transcript: string, sample_id?: string) =>
     req<IntakeDetail>("/api/intakes", { method: "POST", body: JSON.stringify({ transcript, sample_id }) }),
   decide: (id: string, decision: "approved" | "rejected") =>

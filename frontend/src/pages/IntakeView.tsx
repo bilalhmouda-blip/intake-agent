@@ -39,7 +39,7 @@ export default function IntakeView({ id, onChange }: { id: string; onChange: () 
 
   return (
     <article>
-      <a href="#/" className="text-sm text-graphite hover:text-ink">Intakes</a>
+      <a href="#/" className="text-sm text-graphite hover:text-ink">Overview</a>
       <header className="mt-2 flex flex-wrap items-start justify-between gap-5">
         <div>
           <h1 className="display display-lg">{p?.client.business_name ?? "Failed intake"}</h1>
