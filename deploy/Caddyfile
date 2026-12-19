@@ -1,0 +1,32 @@
+# deploy/Caddyfile  ->  /etc/caddy/Caddyfile
+# Serves the built dashboard and proxies /api to FastAPI.
+# TLS for the public URL is terminated by Tailscale Funnel in front of this.
+:80 {
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+
+	handle /api/* {
+		reverse_proxy 127.0.0.1:8000
+	}
+
+	handle {
+		root * /opt/intake-agent/frontend/dist
+		try_files {path} /index.html
+		file_server
+	}
+
+	log {
+		output file /var/log/caddy/intake-access.log {
+			roll_size 10MiB
+			roll_keep 5
+		}
+		format json
+	}
+}

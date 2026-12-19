@@ -1,0 +1,63 @@
+/* frontend/src/styles.css */
+@import "@fontsource-variable/archivo/wdth.css";
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --color-paper: #F4F5F2;
+  --color-sheet: #FFFFFF;
+  --color-ink: #16202B;
+  --color-graphite: #5B6672;
+  --color-rule: #D5D9DD;
+  --color-rule-strong: #A9B1B9;
+  --color-blueprint: #1F4E79;
+  --color-blueprint-dark: #163A5B;
+  --color-blueprint-tint: #E7EEF5;
+  --color-amber: #F2A900;
+  --color-amber-tint: #FDF3D6;
+  --color-go: #2F7D4F;
+  --color-go-tint: #E3F1E8;
+  --color-stop: #B3362B;
+  --color-stop-tint: #F8E4E1;
+}
+
+@layer base {
+  html { background: var(--color-paper); color: var(--color-ink); -webkit-font-smoothing: antialiased; }
+  body { font-family: var(--font-sans); font-size: 15px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+  :focus-visible { outline: 2px solid var(--color-blueprint); outline-offset: 2px; }
+  ::selection { background: var(--color-amber-tint); }
+}
+
+@layer components {
+  /* Condensed display face: drawing-plate headings */
+  .display { font-stretch: 72%; font-weight: 700; letter-spacing: -0.01em; line-height: 1.05; }
+  .display-lg { font-size: clamp(1.9rem, 3.2vw, 2.6rem); }
+  .display-md { font-size: 1.45rem; }
+  .display-sm { font-size: 1.1rem; }
+
+  /* Ruled grid cell used by the title block */
+  .cell { border-right: 1px solid var(--color-rule); border-bottom: 1px solid var(--color-rule); padding: 10px 14px; }
+  .cell-label { font-size: 12px; color: var(--color-graphite); }
+  .cell-value { font-size: 15px; font-weight: 550; }
+
+  .btn { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px;
+         font-weight: 600; font-size: 14px; border-radius: 2px; border: 1px solid transparent;
+         transition: background-color .12s, border-color .12s; white-space: nowrap; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn-primary { background: var(--color-blueprint); color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: var(--color-blueprint-dark); }
+  .btn-line { background: var(--color-sheet); border-color: var(--color-rule-strong); color: var(--color-ink); }
+  .btn-line:hover:not(:disabled) { border-color: var(--color-ink); }
+  .btn-go { background: var(--color-go); color: #fff; }
+  .btn-stop { background: var(--color-sheet); color: var(--color-stop); border-color: var(--color-stop); }
+
+  .link { color: var(--color-blueprint); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+@keyframes scan { from { transform: translateX(-100%); } to { transform: translateX(400%); } }
+.scanbar { animation: scan 1.6s ease-in-out infinite; }

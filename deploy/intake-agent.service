@@ -1,0 +1,29 @@
+# deploy/intake-agent.service  ->  /etc/systemd/system/intake-agent.service
+[Unit]
+Description=Intake Agent API (FastAPI)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=intake
+Group=intake
+WorkingDirectory=/opt/intake-agent/backend
+EnvironmentFile=/etc/intake-agent/intake.env
+ExecStart=/opt/intake-agent/backend/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --proxy-headers --forwarded-allow-ips 127.0.0.1 --no-access-log
+Restart=on-failure
+RestartSec=3
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/intake-agent/data
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target
