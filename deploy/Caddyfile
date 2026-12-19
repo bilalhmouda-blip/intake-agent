@@ -20,6 +20,14 @@
 		-Server
 	}
 
+	# Demo login for the whole site. Slack's callback stays open; it is
+	# verified by its HMAC signature in the API instead.
+	# Credentials come from /etc/caddy/auth.env (never in the repo).
+	@protected not path /api/slack/*
+	basic_auth @protected {
+		{$BASIC_AUTH_USER} {$BASIC_AUTH_HASH}
+	}
+
 	handle /api/* {
 		reverse_proxy 127.0.0.1:8000
 	}
