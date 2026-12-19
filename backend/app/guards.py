@@ -16,10 +16,11 @@ _hits: dict[str, deque[float]] = defaultdict(deque)
 
 
 def client_ip(request: Request) -> str:
-    for h in ("cf-connecting-ip", "x-forwarded-for", "x-real-ip"):
-        v = request.headers.get(h)
-        if v:
-            return v.split(",")[0].strip()
+    # Chain: visitor -> Tailscale Funnel -> Caddy -> uvicorn (all on localhost).
+    # The leftmost X-Forwarded-For entry is the visitor as seen by Funnel.
+    v = request.headers.get("x-forwarded-for")
+    if v:
+        return v.split(",")[0].strip()
     return request.client.host if request.client else "unknown"
 
 

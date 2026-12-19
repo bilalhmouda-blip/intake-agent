@@ -1,0 +1,19 @@
+display_information:
+  name: Intake Agent
+  description: Sends new client onboarding plans for approval.
+  background_color: "#1f4e79"
+features:
+  bot_user:
+    display_name: Intake Agent
+    always_online: true
+oauth_config:
+  scopes:
+    bot:
+      - chat:write
+settings:
+  interactivity:
+    is_enabled: true
+    request_url: https://intake-agent.tail5de7ea.ts.net/api/slack/interactions
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+  token_rotation_enabled: false

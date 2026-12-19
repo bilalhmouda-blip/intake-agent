@@ -1,6 +1,14 @@
 # deploy/Caddyfile  ->  /etc/caddy/Caddyfile
 # Serves the built dashboard and proxies /api to FastAPI.
 # TLS for the public URL is terminated by Tailscale Funnel in front of this.
+{
+	servers {
+		# Funnel connects from localhost; keep the visitor IP it forwards.
+		trusted_proxies static 127.0.0.1/32 ::1/128
+		client_ip_headers X-Forwarded-For
+	}
+}
+
 :80 {
 	encode zstd gzip
 
