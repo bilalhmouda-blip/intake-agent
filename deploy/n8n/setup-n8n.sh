@@ -37,6 +37,7 @@ creds = [
 json.dump(creds, open(sys.argv[1], "w"))
 PY
 docker cp "$TMP/creds.json" n8n:/tmp/creds.json
+docker exec -u root n8n sh -c 'chown node:node /tmp/creds.json && chmod 600 /tmp/creds.json'
 docker exec n8n n8n import:credentials --input=/tmp/creds.json
 docker exec -u root n8n rm -f /tmp/creds.json
 rm -rf "$TMP"
@@ -44,6 +45,7 @@ rm -rf "$TMP"
 # 4. workflows (error workflow first, so the others can point at it), then activate
 for f in 3-error-alerts 1-intake-by-webhook 2-after-decision; do
   docker cp "$SRC/workflows/$f.json" n8n:/tmp/$f.json
+  docker exec -u root n8n chown node:node /tmp/$f.json
   docker exec n8n n8n import:workflow --input=/tmp/$f.json
 done
 for id in IntakeWebhook001 AfterDecision001; do
