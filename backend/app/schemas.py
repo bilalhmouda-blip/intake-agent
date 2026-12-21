@@ -73,6 +73,7 @@ class IntakePlan(Strict):
 class IntakeCreate(BaseModel):
     transcript: str
     sample_id: Optional[str] = None
+    channel: Optional[Literal["n8n"]] = None  # set when an automation submits the transcript
 
 
 class Decision(BaseModel):

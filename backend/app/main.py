@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qs
 
+import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
@@ -101,7 +102,8 @@ async def create_intake(body: IntakeCreate, request: Request, db: Session = Depe
         log_event(db, "guard.blocked", e.detail, meta={"status": e.status_code})
         raise
 
-    source = f"sample:{body.sample_id}" if body.sample_id in SAMPLE_BY_ID else "pasted"
+    source = (f"sample:{body.sample_id}" if body.sample_id in SAMPLE_BY_ID
+              else "n8n" if body.channel == "n8n" else "pasted")
     intake = Intake(transcript=text, source=source, status="processing")
     db.add(intake)
     db.commit()
@@ -162,6 +164,24 @@ async def _decide(db: Session, i: Intake, decision: str, actor: str, via: str) -
         await slack.update_decision(i, decision, actor)
     except Exception:
         pass
+    await _notify_n8n(db, i, decision, actor)
+
+
+async def _notify_n8n(db: Session, i: Intake, decision: str, actor: str) -> None:
+    """Tell n8n about a decision so its follow-up workflow can run. Never blocks the decision."""
+    if not settings.n8n_decision_webhook_url:
+        return
+    payload = {"intake_id": i.id, "decision": decision, "decided_by": actor,
+               "business_name": i.business_name, "trade": i.trade, "location": i.location}
+    try:
+        async with httpx.AsyncClient(timeout=10) as c:
+            r = await c.post(settings.n8n_decision_webhook_url, json=payload,
+                             headers={"X-Webhook-Token": settings.n8n_webhook_token})
+        ok = r.status_code < 300
+        log_event(db, "n8n.notified" if ok else "n8n.error",
+                  "Decision sent to n8n" if ok else f"n8n answered HTTP {r.status_code}", i.id)
+    except httpx.HTTPError as e:
+        log_event(db, "n8n.error", f"n8n not reachable: {e.__class__.__name__}", i.id)
 
 
 @app.post("/api/intakes/{intake_id}/decision")

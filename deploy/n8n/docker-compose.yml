@@ -1,0 +1,34 @@
+# deploy/n8n/docker-compose.yml  ->  /opt/n8n/docker-compose.yml
+# Self-hosted n8n Community Edition. Published only on localhost; Tailscale Funnel
+# gives it a public HTTPS address on port 8443.
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    container_name: n8n
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5678:5678"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # reach the Intake API through Caddy on the host
+    env_file:
+      - /etc/n8n/n8n.env                     # encryption key and webhook token, root-only
+    environment:
+      N8N_HOST: intake-agent.tail5de7ea.ts.net
+      N8N_PROTOCOL: https
+      N8N_PORT: "5678"
+      N8N_EDITOR_BASE_URL: https://intake-agent.tail5de7ea.ts.net:8443/
+      WEBHOOK_URL: https://intake-agent.tail5de7ea.ts.net:8443/
+      N8N_PROXY_HOPS: "1"
+      GENERIC_TIMEZONE: Asia/Beirut
+      TZ: Asia/Beirut
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"   # workflows read INTAKE_WEBHOOK_TOKEN from the env
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: "336"          # keep 14 days of execution logs
+    volumes:
+      - n8n_data:/home/node/.n8n
+
+volumes:
+  n8n_data:

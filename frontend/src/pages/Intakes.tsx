@@ -246,6 +246,8 @@ const KIND: Record<string, { label: string; dot: string }> = {
   "slack.error": { label: "Slack error", dot: "bg-stop" },
   decision: { label: "Decision", dot: "bg-go" },
   "guard.blocked": { label: "Blocked by limit", dot: "bg-graphite" },
+  "n8n.notified": { label: "Sent to n8n", dot: "bg-blueprint" },
+  "n8n.error": { label: "n8n error", dot: "bg-stop" },
 };
 
 function Recent({ events }: { events: ActivityEvent[] }) {

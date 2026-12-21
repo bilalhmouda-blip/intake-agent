@@ -1,0 +1,137 @@
+{
+  "id": "IntakeWebhook001",
+  "name": "1. Intake by webhook",
+  "active": false,
+  "settings": { "executionOrder": "v1", "errorWorkflow": "ErrorAlerts00001" },
+  "nodes": [
+    {
+      "id": "a1",
+      "name": "Transcript received",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 300],
+      "webhookId": "6f1c2a10-1d6e-4b6a-9a51-1c0f2b7e9a01",
+      "parameters": { "httpMethod": "POST", "path": "intake", "responseMode": "responseNode", "options": {} }
+    },
+    {
+      "id": "a2",
+      "name": "Check token and transcript",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "parameters": {
+        "jsCode": "// Reject callers without the shared token, and transcripts the API would refuse anyway.\nconst req = $input.first().json;\nconst token = (req.headers || {})['x-webhook-token'];\nconst body = req.body || {};\nconst transcript = String(body.transcript || '').trim();\nlet error = null;\nif (!token || token !== $env.INTAKE_WEBHOOK_TOKEN) error = 'Missing or wrong X-Webhook-Token header.';\nelse if (transcript.length < 200) error = 'Transcript must be at least 200 characters.';\nelse if (transcript.length > 20000) error = 'Transcript must be at most 20,000 characters.';\nreturn [{ json: { valid: !error, error, transcript, source_name: body.source || 'webhook' } }];"
+      }
+    },
+    {
+      "id": "a3",
+      "name": "Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [480, 300],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "conditions": [
+            { "id": "c1", "leftValue": "={{ $json.valid }}", "rightValue": true,
+              "operator": { "type": "boolean", "operation": "true", "singleValue": true } }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a4",
+      "name": "Run intake agent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [720, 200],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput",
+      "credentials": { "httpBasicAuth": { "id": "IntakeApiLogin01", "name": "Intake API login" } },
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal/api/intakes",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ transcript: $json.transcript, channel: 'n8n' }) }}",
+        "options": { "timeout": 180000 }
+      }
+    },
+    {
+      "id": "a5",
+      "name": "Reply: plan created",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [980, 100],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, intake_id: $json.id, business: $json.business_name, status: $json.status, cost_usd: $json.cost_usd, url: 'https://intake-agent.tail5de7ea.ts.net/#/intakes/' + $json.id }) }}",
+        "options": { "responseCode": 201 }
+      }
+    },
+    {
+      "id": "a6",
+      "name": "Alert Slack: intake failed",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [980, 300],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "credentials": { "httpHeaderAuth": { "id": "SlackBotToken001", "name": "Slack bot token" } },
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postMessage",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: $env.SLACK_CHANNEL_ID, text: ':warning: An intake sent through n8n failed after 3 attempts: ' + ($json.error && $json.error.message ? $json.error.message : 'unknown error') }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "a7",
+      "name": "Reply: agent unavailable",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1220, 300],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, error: 'The intake agent could not process this transcript. The team has been alerted in Slack.' }) }}",
+        "options": { "responseCode": 502 }
+      }
+    },
+    {
+      "id": "a8",
+      "name": "Reply: rejected",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [720, 440],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, error: $json.error }) }}",
+        "options": { "responseCode": 400 }
+      }
+    }
+  ],
+  "connections": {
+    "Transcript received": { "main": [[{ "node": "Check token and transcript", "type": "main", "index": 0 }]] },
+    "Check token and transcript": { "main": [[{ "node": "Valid?", "type": "main", "index": 0 }]] },
+    "Valid?": { "main": [
+      [{ "node": "Run intake agent", "type": "main", "index": 0 }],
+      [{ "node": "Reply: rejected", "type": "main", "index": 0 }]
+    ] },
+    "Run intake agent": { "main": [
+      [{ "node": "Reply: plan created", "type": "main", "index": 0 }],
+      [{ "node": "Alert Slack: intake failed", "type": "main", "index": 0 }]
+    ] },
+    "Alert Slack: intake failed": { "main": [[{ "node": "Reply: agent unavailable", "type": "main", "index": 0 }]] }
+  }
+}

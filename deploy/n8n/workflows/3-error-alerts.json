@@ -1,0 +1,40 @@
+{
+  "id": "ErrorAlerts00001",
+  "name": "3. Error alerts to Slack",
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "nodes": [
+    {
+      "id": "c1",
+      "name": "A workflow failed",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [0, 300],
+      "parameters": {}
+    },
+    {
+      "id": "c2",
+      "name": "Alert Slack",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [260, 300],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": { "httpHeaderAuth": { "id": "SlackBotToken001", "name": "Slack bot token" } },
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postMessage",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: $env.SLACK_CHANNEL_ID, text: ':rotating_light: n8n workflow *' + $json.workflow.name + '* failed at step \"' + ($json.execution.lastNodeExecuted || '?') + '\": ' + (($json.execution.error && $json.execution.error.message) || 'unknown error') }) }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "A workflow failed": { "main": [[{ "node": "Alert Slack", "type": "main", "index": 0 }]] }
+  }
+}

@@ -25,6 +25,10 @@ class Settings(BaseSettings):
     slack_signing_secret: str = ""
     slack_channel_id: str = ""
 
+    # n8n (optional): notified on every approve / reject decision
+    n8n_decision_webhook_url: str = ""
+    n8n_webhook_token: str = ""
+
     # Web
     cors_origins: str = "*"
     public_dashboard_url: str = ""
