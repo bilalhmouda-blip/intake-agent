@@ -66,7 +66,7 @@
       "typeVersion": 2,
       "position": [960, 200],
       "parameters": {
-        "jsCode": "// Turn the approved plan into a short onboarding checklist for the delivery team.\nconst it = $input.first().json;\nconst p = it.plan;\nconst rank = { critical: 0, high: 1, normal: 2 };\nconst access = [...p.access_checklist].sort((a, b) => rank[a.priority] - rank[b.priority]);\nconst critical = access.filter(a => a.priority === 'critical');\nconst first = p.funnel.slice(0, 3);\nconst url = 'https://intake-agent.tail5de7ea.ts.net/#/intakes/' + it.id;\nconst lines = [\n  `*Onboarding started: ${p.client.business_name}*  (${p.client.trade}, ${p.client.location})`,\n  `Approved by ${it.decided_by}. Setup estimate: ${p.estimated_setup_days} days.`,\n  '',\n  `*1. Collect access first* (${critical.length} critical of ${access.length})`,\n  ...critical.map(a => `• ${a.platform}: ${a.access_level}`),\n  '',\n  '*2. Build these funnel steps first*',\n  ...first.map((f, i) => `${i + 1}. ${f.stage} (${f.tool})`),\n  '',\n  '*3. Ask the client*',\n  ...p.open_questions.slice(0, 3).map(q => `• ${q}`),\n  '',\n  `<${url}|Open the full plan> to send the client their access guide.`\n];\nreturn [{ json: { text: lines.join('\\n') } }];"
+        "jsCode": "// Turn the approved plan into a short onboarding checklist for the delivery team.\nconst it = $input.first().json;\nconst p = it.plan;\nconst rank = { critical: 0, high: 1, normal: 2 };\nconst access = [...p.access_checklist].sort((a, b) => rank[a.priority] - rank[b.priority]);\nconst critical = access.filter(a => a.priority === 'critical');\nconst first = p.funnel.slice(0, 3);\nconst url = 'https://intake-agent.tail5de7ea.ts.net/#/intakes/' + it.id;\nconst lines = [\n  `*Onboarding started: ${p.client.business_name}*  (${p.client.trade}, ${p.client.location})`,\n  `Approved by ${it.decided_by}. Setup estimate: ${p.estimated_setup_days} days.`,\n  '',\n  `*1. Collect access first* (${critical.length} critical of ${access.length})`,\n  ...critical.map(a => `• ${a.platform}: ${a.access_level}`),\n  '',\n  '*2. Build these funnel steps first*',\n  ...first.map((f, i) => `${i + 1}. ${f.stage} (${f.tool})`),\n  '',\n  '*3. Ask the client*',\n  ...p.open_questions.slice(0, 3).map(q => `• ${q}`),\n  '',\n  `<${url}|Open the full plan> to send the client their access guide.`\n];\nconst highRisks = p.risks.filter(r => r.severity === 'high').length;\nconst row = [\n  new Date(it.decided_at).toISOString().slice(0, 16).replace('T', ' ') + ' UTC',\n  p.client.business_name, p.client.trade, p.client.location,\n  p.client.monthly_ad_budget || 'Not stated', p.estimated_setup_days,\n  critical.length, highRisks, it.decided_by, url, it.id\n];\nreturn [{ json: { text: lines.join('\\n'), row } }];"
       }
     },
     {
@@ -87,6 +87,27 @@
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ channel: $env.SLACK_CHANNEL_ID, text: $json.text, unfurl_links: false }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "b8",
+      "name": "Add row to onboarding sheet",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1200, 40],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": { "googleApi": { "id": "GoogleSheetsSA01", "name": "Google service account" } },
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $env.ONBOARDING_SHEET_ID }}/values/Sheet1!A:K:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [ $json.row ] }) }}",
         "options": {}
       }
     },
@@ -120,6 +141,9 @@
       [{ "node": "Post rejection note to Slack", "type": "main", "index": 0 }]
     ] },
     "Get full plan": { "main": [[{ "node": "Build kick-off checklist", "type": "main", "index": 0 }]] },
-    "Build kick-off checklist": { "main": [[{ "node": "Post checklist to Slack", "type": "main", "index": 0 }]] }
+    "Build kick-off checklist": { "main": [[
+      { "node": "Post checklist to Slack", "type": "main", "index": 0 },
+      { "node": "Add row to onboarding sheet", "type": "main", "index": 0 }
+    ]] }
   }
 }
