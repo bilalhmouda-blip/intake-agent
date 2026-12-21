@@ -14,9 +14,21 @@ Browser ──► Tailscale Funnel (public HTTPS)
             Caddy :80  ── /         → React dashboard (static build)
                        └─ /api/*    → FastAPI on 127.0.0.1:8000 (systemd)
                                         ├─ OpenRouter  (LLM, strict JSON schema output)
-                                        ├─ SQLite / Supabase Postgres (EU)
-                                        └─ Slack API   (Approve / Reject buttons)
+                                        ├─ Supabase Postgres (EU region)
+                                        ├─ Slack API   (Approve / Reject buttons)
+                                        └─ n8n (Docker, :8443) ── workflows below
 ```
+
+## n8n workflows (`deploy/n8n/workflows/`)
+
+1. **Intake by webhook**: a form or call recorder posts a transcript with a shared token; n8n calls
+   the Intake API with 3 retries and returns the plan's link. On failure it alerts Slack.
+2. **After approval: onboarding kick-off**: the API notifies n8n on every decision; n8n reads the
+   plan and posts a checklist to Slack (critical access, first funnel steps, client questions).
+3. **Error alerts**: any failed workflow posts the step and the reason to Slack.
+
+`deploy/n8n/setup-n8n.sh` starts n8n, generates its encryption key and webhook token on the server,
+imports credentials and workflows, and connects the API.
 
 ## How it works
 
@@ -42,8 +54,9 @@ Browser ──► Tailscale Funnel (public HTTPS)
 
 ## Stack
 
-FastAPI · Pydantic v2 · SQLAlchemy · httpx · React + TypeScript + Vite + Tailwind · Caddy · systemd ·
-OpenRouter (`anthropic/claude-haiku-5.5` by default, about $0.002 per intake)
+FastAPI, Pydantic v2, SQLAlchemy, httpx; React, TypeScript, Vite, Tailwind; Caddy, systemd, Docker;
+Supabase Postgres (EU); n8n; Tailscale Funnel; OpenRouter (`anthropic/claude-haiku-5.5` by default,
+about $0.0024 per intake)
 
 ## Layout
 
